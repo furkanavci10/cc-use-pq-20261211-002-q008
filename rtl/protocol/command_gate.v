@@ -74,6 +74,31 @@ module command_gate (
                 body_ok = request_bay == 0 &&
                           request_data[63:32] == 0 && request_data[31:0] != 0;
             end
+            `OP_SHIFT: begin
+                // data[31:24] 为班务子码：1 班结、2 查班结、3 跨界补证、4 查边界。
+                case (request_data[31:24])
+                    8'd1: begin
+                        // [15:0] 预期当前班号，其余位保留为 0。
+                        body_ok = request_data[63:32] == 0 && request_data[23:16] == 0;
+                    end
+                    8'd2: begin
+                        // [16] 页 0..3，[15:0] 非零班号。
+                        body_ok = request_bay == 0 && request_data[63:32] == 0 &&
+                                  request_data[23:17] == 0 && request_data[15:0] != 0;
+                    end
+                    8'd3: begin
+                        // [23:0] 边界表值，[31:24]=3，[63:48] 界前班号（非零）。
+                        body_ok = request_data[47:32] == 0 && request_data[63:48] != 0;
+                    end
+                    8'd4: begin
+                        // 按泊位读取边界挂账，[23:0] 保留为 0。
+                        body_ok = request_data[47:32] == 0 && request_data[23:0] == 0;
+                    end
+                    default: begin
+                        body_ok = 1'b0;
+                    end
+                endcase
+            end
             default: begin
                 known = 1'b0;
             end

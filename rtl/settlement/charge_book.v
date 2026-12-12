@@ -14,7 +14,10 @@ module charge_book (
     output reg cap_report,
     output reg arithmetic_limited,
     output reg [23:0] largest_step,
-    output reg [15:0] paid_samples
+    output reg [15:0] paid_samples,
+    output wire [127:0] snap_units,
+    output wire [191:0] snap_amounts,
+    output wire [47:0] sample_amount
 );
     reg [31:0] totals [0:3];
     reg [47:0] charges [0:3];
@@ -23,9 +26,14 @@ module charge_book (
     reg [3:0] clipped;
     reg [3:0] cap_crossed;
     reg [32:0] next_units;
-    reg [39:0] sample_amount;
+    reg [39:0] sample_amount_calc;
     reg [48:0] next_amount;
+    wire [47:0] sample_amount_w;
     integer i;
+
+    assign snap_units = {totals[3], totals[2], totals[1], totals[0]};
+    assign snap_amounts = {charges[3], charges[2], charges[1], charges[0]};
+    assign sample_amount = sample_amount_w;
 
     always @* begin
         units = totals[bay];
@@ -41,10 +49,11 @@ module charge_book (
         end
 
         next_units = {1'b0, units} + {9'b0, delta};
-        sample_amount = delta * price;
-        next_amount = {1'b0, amount} + {9'b0, sample_amount};
+        sample_amount_calc = delta * price;
+        next_amount = {1'b0, amount} + {9'b0, sample_amount_calc};
         cap_report = !cap_crossed[bay] && next_units >= {9'b0, cap};
     end
+    assign sample_amount_w = bill_sample ? sample_amount_calc[47:0] : 48'b0;
 
     always @(posedge clk) begin
         if (rst) begin

@@ -26,7 +26,10 @@ module meter_capture (
     output reg [15:0] wrap_count,
     output reg [15:0] disruptions,
     output reg [15:0] recoveries,
-    output reg [4:0] last_fault
+    output reg [4:0] last_fault,
+    output wire [3:0] snap_seeded,
+    output wire [95:0] snap_counts,
+    output wire [31:0] snap_sequences
 );
     reg [23:0] counts [0:3];
     reg [7:0] sequences [0:3];
@@ -41,6 +44,11 @@ module meter_capture (
     reg [7:0] serial_delta;
     reg [23:0] meter_delta;
     integer i;
+
+    assign snap_seeded = have_anchor;
+    assign snap_counts = {counts[3], counts[2], counts[1], counts[0]};
+    assign snap_sequences = {sequences[3], sequences[2],
+                             sequences[1], sequences[0]};
 
     function [15:0] add_sat16;
         input [15:0] previous;

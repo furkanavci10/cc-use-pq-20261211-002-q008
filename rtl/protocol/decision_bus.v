@@ -40,7 +40,13 @@ module decision_bus (
     output reg [159:0] answer,
     output reg changes,
     input wire [4:0] policy_status,
-    input wire [159:0] policy_view
+    input wire [159:0] policy_view,
+    input wire [4:0] shift_close_status,
+    input wire [4:0] shift_prove_status,
+    input wire [159:0] shift_close_view,
+    input wire [159:0] shift_read_view,
+    input wire [159:0] shift_boundary_view,
+    input wire [15:0] shift_current
 );
     reg finishing;
     reg cancelling;
@@ -147,6 +153,42 @@ module decision_bus (
                 end
                 `OP_ACCOUNT: begin
                     answer = account_view;
+                end
+                `OP_SHIFT: begin
+                    changes = 1'b1;
+                    case (request_data[31:24])
+                        8'd1: begin
+                            // 预期班号不符时按代际冲突拒绝，班结不发生。
+                            if (request_data[15:0] != shift_current) begin
+                                decision = `ST_EPOCH;
+                                answer[15:0] = shift_current;
+                            end else begin
+                                decision = shift_close_status;
+                                answer = shift_close_view;
+                            end
+                        end
+                        8'd2: begin
+                            changes = 1'b0;
+                            decision = shift_read_view[16] ? `ST_OK : `ST_EVENT;
+                            answer = shift_read_view;
+                        end
+                        8'd3: begin
+                            // 界前班号须为当前班或前一班；其余业务校验
+                            // （挂账存在、会话一致、读数有序）由 prove_status 给出。
+                            if (request_data[63:48] != shift_current &&
+                                request_data[63:48] != shift_current - 1'b1) begin
+                                decision = `ST_EPOCH;
+                                answer[15:0] = shift_current;
+                            end else begin
+                                decision = shift_prove_status;
+                                answer = shift_boundary_view;
+                            end
+                        end
+                        default: begin
+                            changes = 1'b0;
+                            answer = shift_boundary_view;
+                        end
+                    endcase
                 end
                 default: begin
                     decision = `ST_FORMAT;

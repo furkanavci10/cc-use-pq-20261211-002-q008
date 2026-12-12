@@ -20,7 +20,15 @@ module berth_accounts (
     output reg [15:0] partial,
     output reg [15:0] delivered,
     output reg [2:0] outstanding,
-    output reg arithmetic_limited
+    output reg arithmetic_limited,
+    output wire [63:0] pending_amt0,
+    output wire [63:0] pending_amt1,
+    output wire [63:0] pending_amt2,
+    output wire [63:0] pending_amt3,
+    output wire [2:0] outstanding0,
+    output wire [2:0] outstanding1,
+    output wire [2:0] outstanding2,
+    output wire [2:0] outstanding3
 );
     reg [63:0] all_units [0:3];
     reg [63:0] all_amount [0:3];
@@ -50,6 +58,15 @@ module berth_accounts (
             count_one = previous == 16'hffff ? previous : previous + 1'b1;
         end
     endfunction
+
+    assign pending_amt0 = pending_amount[0];
+    assign pending_amt1 = pending_amount[1];
+    assign pending_amt2 = pending_amount[2];
+    assign pending_amt3 = pending_amount[3];
+    assign outstanding0 = pending_count[0];
+    assign outstanding1 = pending_count[1];
+    assign outstanding2 = pending_count[2];
+    assign outstanding3 = pending_count[3];
 
     always @* begin
         confirmed_units = all_units[inspect_bay];

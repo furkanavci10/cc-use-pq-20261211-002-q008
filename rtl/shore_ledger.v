@@ -108,6 +108,42 @@ module shore_ledger (
     wire [15:0] account_delivered;
     wire [2:0] account_outstanding;
     wire account_limited;
+    wire [3:0] snap_active;
+    wire [63:0] snap_sessions;
+    wire [63:0] snap_prices;
+    wire [3:0] snap_seeded;
+    wire [95:0] snap_counts;
+    wire [31:0] snap_sequences;
+    wire [127:0] snap_charge_units;
+    wire [191:0] snap_charge_amounts;
+    wire [47:0] sample_amount;
+    wire [4:0] shift_close_status;
+    wire [4:0] shift_prove_status;
+    wire [159:0] shift_close_view;
+    wire [159:0] shift_read_view;
+    wire [159:0] shift_boundary_view;
+    wire [15:0] shift_current;
+    wire [23:0] unassigned_units;
+    wire shift_well_formed = well_formed && request_op == `OP_SHIFT;
+    wire shift_close_fire = fire && shift_well_formed && request_data[31:24] == 8'd1;
+    wire shift_prove_fire = fire && shift_well_formed && request_data[31:24] == 8'd3;
+    wire [1:0] shift_read_page = request_data[17:16];
+    wire [15:0] shift_read_id = request_data[15:0];
+    // 已签未交的全站口径：四泊位待交金额与张数之和。
+    wire [63:0] account_pending_sum;
+    wire [2:0] account_outstanding_sum;
+    assign account_pending_sum = pending_amt0 + pending_amt1 +
+                                 pending_amt2 + pending_amt3;
+    assign account_outstanding_sum = outstanding0 + outstanding1 +
+                                     outstanding2 + outstanding3;
+    wire [63:0] pending_amt0;
+    wire [63:0] pending_amt1;
+    wire [63:0] pending_amt2;
+    wire [63:0] pending_amt3;
+    wire [2:0] outstanding0;
+    wire [2:0] outstanding1;
+    wire [2:0] outstanding2;
+    wire [2:0] outstanding3;
 
     wire is_cancel = request_op == `OP_CANCEL;
     wire rate_commit = fire && request_op == `OP_RATE_SET && decision == `ST_OK;
@@ -280,7 +316,10 @@ module shore_ledger (
         .rate_revision(rate_revision),
         .price(price),
         .partial(partial),
-        .opening_ordinal(opening_ordinal)
+        .opening_ordinal(opening_ordinal),
+        .snap_active(snap_active),
+        .snap_sessions(snap_sessions),
+        .snap_prices(snap_prices)
     );
 
     meter_capture meters (
@@ -307,7 +346,10 @@ module shore_ledger (
         .wrap_count(wrap_count),
         .disruptions(disruptions),
         .recoveries(recoveries),
-        .last_fault(last_fault)
+        .last_fault(last_fault),
+        .snap_seeded(snap_seeded),
+        .snap_counts(snap_counts),
+        .snap_sequences(snap_sequences)
     );
 
     charge_book charges (
@@ -325,7 +367,10 @@ module shore_ledger (
         .cap_report(cap_report),
         .arithmetic_limited(arithmetic_limited),
         .largest_step(largest_step),
-        .paid_samples(paid_samples)
+        .paid_samples(paid_samples),
+        .snap_units(snap_charge_units),
+        .snap_amounts(snap_charge_amounts),
+        .sample_amount(sample_amount)
     );
 
     invoice_spool spool (
@@ -364,7 +409,11 @@ module shore_ledger (
         .partial(account_partial),
         .delivered(account_delivered),
         .outstanding(account_outstanding),
-        .arithmetic_limited(account_limited)
+        .arithmetic_limited(account_limited),
+        .pending_amt0(pending_amt0), .pending_amt1(pending_amt1),
+        .pending_amt2(pending_amt2), .pending_amt3(pending_amt3),
+        .outstanding0(outstanding0), .outstanding1(outstanding1),
+        .outstanding2(outstanding2), .outstanding3(outstanding3)
     );
 
     receipt_log logbook (
@@ -425,6 +474,40 @@ module shore_ledger (
         .invoice_record(invoice_record)
     );
 
+    shift_ledger shifts (
+        .clk(clk), .rst(rst),
+        .bay(request_bay),
+        .close_shift(shift_close_fire && decision == `ST_OK),
+        .prove(shift_prove_fire && decision == `ST_OK),
+        .prove_count(request_data[23:0]),        .sample_billed(sample_commit),
+        .sample_units_in(sample_units),
+        .open_session(open_session),
+        .posted(post_invoice),
+        .handoff(handoff),
+        .live_session(session_id),
+        .live_meter(last_count),
+        .read_page(shift_read_page),
+        .read_shift(shift_read_id),
+        .global_pending_count(account_outstanding_sum),
+        .snap_active0(snap_active[0]), .snap_active1(snap_active[1]),
+        .snap_active2(snap_active[2]), .snap_active3(snap_active[3]),
+        .snap_seeded0(snap_seeded[0]), .snap_seeded1(snap_seeded[1]),
+        .snap_seeded2(snap_seeded[2]), .snap_seeded3(snap_seeded[3]),
+        .snap_session0(snap_sessions[7:0]), .snap_session1(snap_sessions[23:16]),
+        .snap_session2(snap_sessions[39:32]), .snap_session3(snap_sessions[55:48]),
+        .snap_count0(snap_counts[23:0]), .snap_count1(snap_counts[47:24]),
+        .snap_count2(snap_counts[71:48]), .snap_count3(snap_counts[95:72]),
+        .snap_units0(snap_charge_units[23:0]), .snap_units1(snap_charge_units[55:32]),
+        .snap_units2(snap_charge_units[87:64]), .snap_units3(snap_charge_units[119:96]),
+        .close_status(shift_close_status),
+        .prove_status(shift_prove_status),
+        .close_view(shift_close_view),
+        .read_view(shift_read_view),
+        .boundary_view(shift_boundary_view),
+        .current_shift(shift_current),
+        .unassigned_units(unassigned_units)
+    );
+
     decision_bus arbiter (
         .op(request_op),
         .bay(request_bay),
@@ -465,6 +548,12 @@ module shore_ledger (
         .answer(answer),
         .changes(changes),
         .policy_status(policy_status),
-        .policy_view(policy_view)
+        .policy_view(policy_view),
+        .shift_close_status(shift_close_status),
+        .shift_prove_status(shift_prove_status),
+        .shift_close_view(shift_close_view),
+        .shift_read_view(shift_read_view),
+        .shift_boundary_view(shift_boundary_view),
+        .shift_current(shift_current)
     );
 endmodule

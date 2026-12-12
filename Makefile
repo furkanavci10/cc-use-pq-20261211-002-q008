@@ -14,9 +14,13 @@ test:
 	$(VVP) "$(OUT)/charge.vvp"
 	$(IVERILOG) -g2012 $(INC) -s ledger_tb -o "$(OUT)/ledger.vvp" $(RTL) tests/ledger_tb.sv
 	$(VVP) "$(OUT)/ledger.vvp"
+	$(IVERILOG) -g2012 $(INC) -s shift_tb -o "$(OUT)/shift.vvp" $(RTL) tests/shift_tb.sv
+	$(VVP) "$(OUT)/shift.vvp"
 
 acceptance:
 	mkdir -p "$(OUT)"
+	$(IVERILOG) -g2012 $(INC) -s shift_tb -o "$(OUT)/shift.vvp" $(RTL) tests/shift_tb.sv
+	$(VVP) "$(OUT)/shift.vvp"
 	$(IVERILOG) -g2012 $(INC) -s ledger_tb -o "$(OUT)/ledger.vvp" $(RTL) tests/ledger_tb.sv
 	$(VVP) "$(OUT)/ledger.vvp" +vcd="$(OUT)/shore-ledger.vcd"
 	awk -f tools/check_wave.awk "$(OUT)/shore-ledger.vcd"

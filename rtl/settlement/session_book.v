@@ -29,7 +29,10 @@ module session_book (
     output reg [7:0] rate_revision,
     output reg [15:0] price,
     output reg partial,
-    output reg [31:0] opening_ordinal
+    output reg [31:0] opening_ordinal,
+    output wire [3:0] snap_active,
+    output wire [63:0] snap_sessions,
+    output wire [63:0] snap_prices
 );
     reg [3:0] open;
     reg [3:0] damaged;
@@ -43,6 +46,10 @@ module session_book (
     integer i;
 
     assign any_active = |open;
+    assign snap_active = open;
+    assign snap_sessions = {sessions[3], sessions[2], sessions[1], sessions[0]};
+    assign snap_prices = {unit_prices[3], unit_prices[2],
+                          unit_prices[1], unit_prices[0]};
 
     always @* begin
         active_mask = open;

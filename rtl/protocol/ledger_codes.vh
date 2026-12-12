@@ -15,6 +15,7 @@
 `define OP_EVENT       4'd13
 `define OP_ACCOUNT     4'd14
 `define OP_POLICY      4'd15
+`define OP_SHIFT       4'd0
 `define ST_OK          5'd0
 `define ST_FORMAT      5'd1
 `define ST_BUSY        5'd2
